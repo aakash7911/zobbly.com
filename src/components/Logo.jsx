@@ -1,9 +1,10 @@
 import React, { forwardRef } from 'react';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
+import logoImage from '../assets/logo.jpg';
 
 const Logo = forwardRef((props, ref) => {
-  const texture = useTexture('/logo.jpg');
+  const texture = useTexture(logoImage);
   texture.colorSpace = THREE.SRGBColorSpace;
 
   return (
