@@ -1,13 +1,435 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>antygrevty-testing</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity 3D</title>
+  
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700;900&display=swap');
+
+    :root {
+      --primary-purple: #7C22E6;
+      --primary-pink: #F92672;
+      --secondary-orange: #FF7300;
+      --secondary-yellow: #FFD700;
+      --text-light: #F8F9FA;
+      --text-muted: #A0AEC0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      color: var(--text-light);
+      overflow-x: hidden;
+      background: radial-gradient(circle at 50% 50%, #2A0845 0%, #0B0014 100%);
+      background-attachment: fixed;
+      background-size: cover;
+    }
+
+    /* Full screen fixed canvas */
+    #canvas-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: -1;
+      pointer-events: none; /* Let clicks pass through */
+    }
+
+    /* Ensure smooth scrolling */
+    html {
+      scroll-behavior: smooth;
+    }
+
+    .scroll-container {
+      position: relative;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .scroll-container > * {
+      pointer-events: auto;
+    }
+
+    section {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 2rem 10%;
+    }
+
+    .hero-section {
+      align-items: center;
+      text-align: center;
+    }
+
+    .hero-title {
+      font-size: 5rem;
+      font-weight: 900;
+      background: linear-gradient(to right, var(--text-light), var(--secondary-yellow));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 1rem;
+      text-shadow: 0px 10px 30px rgba(249, 38, 114, 0.3);
+    }
+
+    .hero-subtitle {
+      font-size: 1.5rem;
+      font-weight: 300;
+      color: var(--text-muted);
+      max-width: 600px;
+    }
+
+    .feature-section {
+      display: flex;
+      align-items: center;
+    }
+
+    .feature-content {
+      max-width: 500px;
+      background: rgba(255, 255, 255, 0.03);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 3rem;
+      border-radius: 20px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      /* Initial state for GSAP */
+      transform: translateY(50px);
+      opacity: 0;
+    }
+
+    .feature-section:nth-child(even) {
+      justify-content: flex-end;
+    }
+
+    .feature-section:nth-child(odd) {
+      justify-content: flex-start;
+    }
+
+    .feature-title {
+      font-size: 2.5rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      color: var(--secondary-orange);
+    }
+
+    .feature-text {
+      font-size: 1.1rem;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }
+  </style>
+  
+  <!-- GSAP from CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+</head>
+<body>
+
+  <!-- 3D Canvas Background -->
+  <div id="canvas-container"></div>
+
+  <!-- Scrollable Content -->
+  <div class="scroll-container">
+    <section class="hero-section">
+      <h1 class="hero-title">ANTIGRAVITY</h1>
+      <p class="hero-subtitle">Experience the next generation of 3D web design.</p>
+    </section>
+
+    <section class="feature-section">
+      <div class="feature-content" id="feature-1">
+        <h2 class="feature-title">Fluid Motion</h2>
+        <p class="feature-text">Our logo acts as a dynamic guide, traveling with you through a seamlessly connected 3D space, pointing out what matters most.</p>
+      </div>
+    </section>
+
+    <section class="feature-section">
+      <div class="feature-content" id="feature-2">
+        <h2 class="feature-title">Dynamic Environment</h2>
+        <p class="feature-text">Immerse yourself in a parallax-driven world where trees and clouds float endlessly, breaking the rules of gravity.</p>
+      </div>
+    </section>
+
+    <section class="feature-section">
+      <div class="feature-content" id="feature-3">
+        <h2 class="feature-title">Premium Aesthetics</h2>
+        <p class="feature-text">Harnessing the power of Three.js, we deliver a visually stunning experience that commands attention.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Three.js Setup (Module via CDN) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // 1. Scene Setup
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 0, 15);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    // 2. Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+    scene.add(ambientLight);
+
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1);
+    dirLight1.position.set(10, 10, 5);
+    dirLight1.castShadow = true;
+    scene.add(dirLight1);
+
+    const dirLight2 = new THREE.DirectionalLight(0xF92672, 0.5); // Pink
+    dirLight2.position.set(-10, -10, -5);
+    scene.add(dirLight2);
+
+    const dirLight3 = new THREE.DirectionalLight(0xFF7300, 0.5); // Orange
+    dirLight3.position.set(0, 10, -10);
+    scene.add(dirLight3);
+
+    // 3. Logo Materials & Geometries
+    const textureLoader = new THREE.TextureLoader();
+    const logoTexture = textureLoader.load('./logo.jpg');
+    logoTexture.colorSpace = THREE.SRGBColorSpace;
+
+    // A thin box to look like a physical photo
+    const logoGeometry = new THREE.BoxGeometry(4, 4, 0.1);
+    
+    // Front face gets texture, others get dark reflective material
+    const materials = [
+      new THREE.MeshStandardMaterial({ color: '#333', roughness: 0.2, metalness: 0.8 }),
+      new THREE.MeshStandardMaterial({ color: '#333', roughness: 0.2, metalness: 0.8 }),
+      new THREE.MeshStandardMaterial({ color: '#333', roughness: 0.2, metalness: 0.8 }),
+      new THREE.MeshStandardMaterial({ color: '#333', roughness: 0.2, metalness: 0.8 }),
+      new THREE.MeshStandardMaterial({ map: logoTexture, roughness: 0.1, metalness: 0.5 }), // Front
+      new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.2, metalness: 0.8 })  // Back
+    ];
+
+    // Create Logo Instances
+    const heroLogo = new THREE.Mesh(logoGeometry, materials);
+    scene.add(heroLogo);
+
+    const featureLogo1 = new THREE.Mesh(logoGeometry, materials);
+    featureLogo1.scale.setScalar(0.8);
+    scene.add(featureLogo1);
+
+    const featureLogo2 = new THREE.Mesh(logoGeometry, materials);
+    featureLogo2.scale.setScalar(0.8);
+    scene.add(featureLogo2);
+
+    const featureLogo3 = new THREE.Mesh(logoGeometry, materials);
+    featureLogo3.scale.setScalar(0.8);
+    scene.add(featureLogo3);
+
+    // 4. Environment (Trees & Clouds)
+    const envGroup = new THREE.Group();
+    scene.add(envGroup);
+
+    const palette = [0xF92672, 0xFF7300, 0x9D00FF, 0xFF0055];
+
+    // Helper to create a Cloud
+    function createCloud(pos, color) {
+      const group = new THREE.Group();
+      group.position.set(...pos);
+
+      const mat = new THREE.MeshStandardMaterial({ 
+        color: color, 
+        roughness: 0.3, 
+        metalness: 0.1, 
+        transparent: true, 
+        opacity: 0.9, 
+        emissive: color, 
+        emissiveIntensity: 0.2 
+      });
+
+      const mesh1 = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 16), mat);
+      group.add(mesh1);
+
+      const mesh2 = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 16), mat);
+      mesh2.position.set(1.2, 0.3, 0.3);
+      group.add(mesh2);
+
+      const mesh3 = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 16), mat);
+      mesh3.position.set(-1.2, -0.2, -0.3);
+      group.add(mesh3);
+
+      return group;
+    }
+
+    // Helper to create a Tree
+    function createTree(pos, color) {
+      const group = new THREE.Group();
+      group.position.set(...pos);
+
+      // Trunk
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x1a0b12, roughness: 0.9 });
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 1.5, 8), trunkMat);
+      trunk.position.set(0, -0.5, 0);
+      group.add(trunk);
+
+      // Leaves
+      const leafMat = new THREE.MeshStandardMaterial({ 
+        color: color, 
+        roughness: 0.4, 
+        metalness: 0.1, 
+        emissive: color, 
+        emissiveIntensity: 0.1 
+      });
+      const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.5, 8), leafMat);
+      leaves.position.set(0, 0.8, 0);
+      group.add(leaves);
+
+      return group;
+    }
+
+    // Generate elements
+    for(let i=0; i<30; i++) {
+      const pos = [
+        (Math.random() - 0.5) * 80,
+        (Math.random() - 0.5) * 100 - 20,
+        (Math.random() - 0.5) * 40 - 20
+      ];
+      const color = palette[Math.floor(Math.random() * palette.length)];
+      envGroup.add(createCloud(pos, color));
+    }
+
+    for(let i=0; i<30; i++) {
+      const pos = [
+        (Math.random() - 0.5) * 80,
+        (Math.random() - 0.5) * 100 - 20,
+        (Math.random() - 0.5) * 40 - 20
+      ];
+      const color = palette[Math.floor(Math.random() * palette.length)];
+      envGroup.add(createTree(pos, color));
+    }
+
+    // 5. GSAP Animations
+    gsap.registerPlugin(ScrollTrigger);
+
+    // Fade in text blocks
+    gsap.utils.toArray('.feature-content').forEach((content) => {
+      gsap.to(content, {
+        y: 0,
+        opacity: 1,
+        duration: 1,
+        ease: "power3.out",
+        scrollTrigger: {
+          trigger: content,
+          start: "top 80%",
+          toggleActions: "play none none reverse"
+        }
+      });
+    });
+
+    // Main 3D scroll timeline
+    const tl = gsap.timeline({
+      scrollTrigger: {
+        trigger: ".scroll-container",
+        start: "top top",
+        end: "bottom bottom",
+        scrub: 1,
+      }
+    });
+
+    // Hero Logo continuous float & spin
+    tl.to(heroLogo.position, { y: -20, ease: "none" }, 0);
+    tl.to(heroLogo.rotation, { x: Math.PI * 2, y: Math.PI * 4, z: Math.PI, ease: "none" }, 0);
+
+    // Environment Parallax
+    tl.to(envGroup.position, { y: 30, ease: "none" }, 0);
+
+    // Feature 1 Logo
+    gsap.set(featureLogo1.position, { x: -10, y: 15, z: -5 });
+    gsap.set(featureLogo1.rotation, { x: Math.PI, y: -Math.PI, z: 0 });
+    gsap.to(featureLogo1.position, {
+      x: -4, y: 0, z: 0,
+      ease: "power2.out",
+      scrollTrigger: { trigger: "#feature-1", start: "top center", end: "bottom center", scrub: 1 }
+    });
+    gsap.to(featureLogo1.rotation, {
+      x: 0.1, y: 0.5, z: -0.1,
+      ease: "power2.out",
+      scrollTrigger: { trigger: "#feature-1", start: "top center", end: "bottom center", scrub: 1 }
+    });
+
+    // Feature 2 Logo
+    gsap.set(featureLogo2.position, { x: 10, y: 15, z: -10 });
+    gsap.set(featureLogo2.rotation, { x: -Math.PI, y: Math.PI, z: 0 });
+    gsap.to(featureLogo2.position, {
+      x: 4, y: 0, z: 0,
+      ease: "power2.out",
+      scrollTrigger: { trigger: "#feature-2", start: "top center", end: "bottom center", scrub: 1 }
+    });
+    gsap.to(featureLogo2.rotation, {
+      x: -0.1, y: -0.5, z: 0.1,
+      ease: "power2.out",
+      scrollTrigger: { trigger: "#feature-2", start: "top center", end: "bottom center", scrub: 1 }
+    });
+
+    // Feature 3 Logo
+    gsap.set(featureLogo3.position, { x: 0, y: 20, z: -15 });
+    gsap.set(featureLogo3.rotation, { x: Math.PI/2, y: Math.PI/2, z: 0 });
+    gsap.to(featureLogo3.position, {
+      x: -4, y: 0, z: 2,
+      ease: "power2.out",
+      scrollTrigger: { trigger: "#feature-3", start: "top center", end: "bottom center", scrub: 1 }
+    });
+    gsap.to(featureLogo3.rotation, {
+      x: 0, y: 0, z: 0,
+      ease: "power2.out",
+      scrollTrigger: { trigger: "#feature-3", start: "top center", end: "bottom center", scrub: 1 }
+    });
+
+    // 6. Animation Loop & Resize
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const elapsedTime = clock.getElapsedTime();
+
+      // Continuous subtle floating for hero logo
+      heroLogo.position.x = Math.sin(elapsedTime * 0.5) * 0.5;
+      
+      // Continuous floating for environment
+      envGroup.position.x = Math.sin(elapsedTime * 0.3) * 1.0;
+      
+      // Gentle rotation for feature logos if they are on screen
+      [featureLogo1, featureLogo2, featureLogo3].forEach(logo => {
+        logo.position.y += Math.sin(elapsedTime * 2) * 0.002;
+      });
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
 </html>
